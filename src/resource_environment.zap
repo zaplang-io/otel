@@ -30,7 +30,7 @@ def _decode_resource_component(str component) -> str:
             index = index + 1
     auto octets = bytes(decoded)
     try:
-        return str(octets)
+        return str(octets, "utf-8")
     except Exception:
         raise ValueError("invalid UTF-8 in OTEL_RESOURCE_ATTRIBUTES")
 
