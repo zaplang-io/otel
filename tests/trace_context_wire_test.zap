@@ -32,6 +32,45 @@ def traceparent_reads_the_known_prefix_of_a_future_version():
     assert wire.format_traceparent(wire.parse_traceparent("fe" + example[2:])) == example
 
 @test
+def traceparent_decodes_ids_as_hex_text_not_bytes_repr():
+    # Regression for zaplang-io/otel#18: parse_traceparent built trace_id and
+    # parent_id with the one-arg str(bytes) form, which zaplang-io/zap#2178
+    # changed to emit the CPython b'...' repr instead of a UTF-8 decode. The
+    # IDs must be the raw lowercase-hex text, never a b'...' wrapper.
+    auto fields = wire.parse_traceparent(_sample_traceparent())
+    assert fields.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert fields.parent_id == "00f067aa0ba902b7"
+    assert len(fields.trace_id) == 32
+    assert len(fields.parent_id) == 16
+    assert fields.trace_id[0] != "b"
+    assert fields.parent_id[0] != "b"
+    assert "'" not in fields.trace_id
+    assert "'" not in fields.parent_id
+    assert "b'" not in fields.trace_id
+    assert "b'" not in fields.parent_id
+    # The decoded IDs must survive a validating re-format unchanged.
+    assert wire.format_traceparent(fields) == _sample_traceparent()
+
+@test
+def traceparent_decodes_ids_for_extended_future_versions():
+    # The >55-char future-version form slices the same trace_id / parent_id
+    # byte ranges, so it must decode to hex text as well (not b'...' repr).
+    auto example = _sample_traceparent()
+    auto fields = wire.parse_traceparent("01" + example[2:53] + "a1-opaque")
+    assert fields.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert fields.parent_id == "00f067aa0ba902b7"
+    assert fields.flags == 161
+    assert "b'" not in fields.trace_id
+    assert "b'" not in fields.parent_id
+    # A long opaque suffix must not disturb the decoded IDs.
+    auto padded = wire.parse_traceparent(
+        "01" + example[2:] + "-" + _repeat_text("x", 200),
+    )
+    assert padded.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert padded.parent_id == "00f067aa0ba902b7"
+    assert wire.format_traceparent(padded) == example
+
+@test
 def traceparent_rejects_malformed_fields():
     auto example = _sample_traceparent()
     list[str] invalid = [
