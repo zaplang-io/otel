@@ -54,7 +54,7 @@ def parse_traceparent(str value) -> TraceParent:
     auto parent_id = raw[36:52]
     _validate_id(trace_id, 32)
     _validate_id(parent_id, 16)
-    return TraceParent(str(trace_id), str(parent_id), _hex_byte(raw, 53))
+    return TraceParent(str(trace_id, "utf-8"), str(parent_id, "utf-8"), _hex_byte(raw, 53))
 
 def format_traceparent(TraceParent fields) -> str:
     _validate_id(bytes(fields.trace_id), 32)
